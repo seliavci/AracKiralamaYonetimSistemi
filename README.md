@@ -156,7 +156,3 @@ git push origin main
 
 ---
 
-## 👩‍💻 Geliştiriciler
-
-- **Selin Avcı** — [@seliavci](https://github.com/seliavci)
-- **Berke Alptekin** — [@BerkeAlptekin](https://github.com/BerkeAlptekin)
