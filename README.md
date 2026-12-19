@@ -1,4 +1,4 @@
-# 🚗 TEKER — Araç Kiralama Yönetim Sistemi
+TEKER — Araç Kiralama Yönetim Sistemi
 
 **TEKER**, C# ve **AvaloniaUI** (.NET 10) kullanılarak geliştirilmiş, çapraz platform (macOS, Windows, Linux) destekli ve **SQLite** veritabanı ile çalışan kapsamlı bir masaüstü **Araç Kiralama Yönetim Sistemi** uygulamasıdır.
 
