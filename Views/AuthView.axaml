@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AracKiralamaYonetimSistemi.ViewModels"
+             x:Class="AracKiralamaYonetimSistemi.Views.AuthView"
+             x:DataType="vm:AuthViewModel">
+
+  <Grid Background="{DynamicResource AppBg}">
+    <Border Classes="card"
+            Padding="34"
+            Width="410"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+
+      <StackPanel Spacing="16">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="eyebrow" Text="TEKER" LetterSpacing="2"/>
+          <TextBlock Classes="title" FontSize="22" Text="Oturum Aç"/>
+          <TextBlock Classes="muted" Text="Hesabınıza erişmek için bilgilerinizi girin." FontSize="12.5"/>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <Button Grid.Column="0" Classes="ghost" Content="Giriş Yap" Command="{Binding SwitchToLoginCommand}" HorizontalAlignment="Stretch"/>
+          <Button Grid.Column="1" Classes="ghost" Content="Kayıt Ol" Command="{Binding SwitchToRegisterCommand}" HorizontalAlignment="Stretch"/>
+        </Grid>
+
+        <!-- GIRIS -->
+        <StackPanel Spacing="12" IsVisible="{Binding !IsRegisterMode}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="E-POSTA"/>
+            <TextBox Text="{Binding LoginEmail}" PlaceholderText="ornek@mail.com"/>
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="ŞİFRE"/>
+            <TextBox Text="{Binding LoginPassword}" PasswordChar="•" PlaceholderText="Şifreniz"/>
+          </StackPanel>
+
+          <Button Classes="primary"
+                  Content="Giriş Yap"
+                  Command="{Binding LoginCommand}"
+                  HorizontalAlignment="Stretch"
+                  Margin="0,4,0,0"/>
+
+          <StackPanel Spacing="7" Margin="0,6,0,0">
+            <TextBlock Classes="muted" Text="Hızlı Demo Girişi" FontSize="11.5"/>
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <Button Grid.Column="0" Classes="ghost" Content="Müşteri" Command="{Binding FillDemoCredentialsCommand}" CommandParameter="Customer" Padding="8,7" FontSize="12"/>
+              <Button Grid.Column="1" Classes="ghost" Content="Personel" Command="{Binding FillDemoCredentialsCommand}" CommandParameter="Staff" Padding="8,7" FontSize="12"/>
+              <Button Grid.Column="2" Classes="ghost" Content="Yönetici" Command="{Binding FillDemoCredentialsCommand}" CommandParameter="Admin" Padding="8,7" FontSize="12"/>
+            </Grid>
+          </StackPanel>
+
+          <StackPanel Spacing="2" Margin="0,4,0,0">
+            <TextBlock Text="Üye değil misin?" FontSize="12" FontWeight="SemiBold" Foreground="#F3DC8A"/>
+            <TextBlock Classes="muted" Text="Size özel ayrıcalıklardan yararlanmak için hemen üye ol." FontSize="12" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- KAYIT -->
+        <StackPanel Spacing="10" IsVisible="{Binding IsRegisterMode}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="AD-SOYAD *"/>
+            <TextBox Text="{Binding RegisterFullName}" PlaceholderText="Adınız Soyadınız"/>
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="E-POSTA *"/>
+            <TextBox Text="{Binding RegisterEmail}" PlaceholderText="ornek@mail.com"/>
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="ŞİFRE *"/>
+            <TextBox Text="{Binding RegisterPassword}" PasswordChar="•" PlaceholderText="En az 8 karakter, 1 büyük/küçük harf, 1 sayı"/>
+          </StackPanel>
+
+          <StackPanel Spacing="4">
+            <TextBlock Classes="eyebrow" Text="TELEFON *"/>
+            <TextBox Text="{Binding RegisterPhone}" PlaceholderText="05XXXXXXXXX"/>
+          </StackPanel>
+
+          <Button Classes="primary"
+                  Content="Kayıt Ol"
+                  Command="{Binding RegisterCommand}"
+                  HorizontalAlignment="Stretch"
+                  Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <TextBlock Text="{Binding StatusMessage}"
+                   TextWrapping="Wrap"
+                   FontSize="12.5"
+                   FontWeight="SemiBold"
+                   Foreground="#F3DC8A"
+                   IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>
