@@ -12,11 +12,26 @@ public static class UserRoles
 public static class RentalStatuses
 {
     public const string Pending = "Beklemede";
-    public const string Approved = "Onaylandi";
-    public const string Rented = "Kiralandi";
-    public const string Returned = "Iade Edildi";
+    public const string Approved = "Onaylandı";
+    public const string Rented = "Kiralandı";
+    public const string Returned = "İade Edildi";
     public const string Rejected = "Reddedildi";
-    public const string Cancelled = "Iptal Edildi";
+    public const string Cancelled = "İptal Edildi";
+
+    public static string Normalize(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+            return string.Empty;
+
+        return status.Trim()
+            .Replace('ı', 'i').Replace('İ', 'I')
+            .Replace('ğ', 'g').Replace('Ğ', 'G')
+            .Replace('ü', 'u').Replace('Ü', 'U')
+            .Replace('ş', 's').Replace('Ş', 'S')
+            .Replace('ö', 'o').Replace('Ö', 'O')
+            .Replace('ç', 'c').Replace('Ç', 'C')
+            .ToLowerInvariant();
+    }
 }
 
 public class User
@@ -50,8 +65,8 @@ public class Vehicle
         get
         {
             if (!IsActive) return "Pasif";
-            if (IsInMaintenance) return "Bakimda";
-            return "Musait";
+            if (IsInMaintenance) return "Bakımda";
+            return "Müsait";
         }
     }
 }
@@ -83,10 +98,31 @@ public class Rental
     public string? ReturnDamage { get; set; }
 
     public string CustomerName { get; set; } = string.Empty;
+    public string CustomerPhone { get; set; } = string.Empty;
+    public string CustomerEmail { get; set; } = string.Empty;
     public string VehicleSummary { get; set; } = string.Empty;
 
+    public string CustomerContactSummary =>
+        string.IsNullOrWhiteSpace(CustomerPhone) && string.IsNullOrWhiteSpace(CustomerEmail)
+            ? CustomerName
+            : $"{CustomerName} • {CustomerPhone} • {CustomerEmail}";
+
+    public string RouteSummary => $"{PickupLocation} ({PickupTime}) → {DropoffLocation} ({DropoffTime})";
+
+    public string NormalizedStatus => RentalStatuses.Normalize(Status);
+
+    public bool IsPending => NormalizedStatus == "beklemede";
+    public bool IsApproved => NormalizedStatus == "onaylandi";
+    public bool IsRented => NormalizedStatus == "kiralandi";
+    public bool IsReturned => NormalizedStatus == "iade edildi";
+
     public bool IsOverdue =>
-        Status == RentalStatuses.Rented &&
+        IsRented &&
         ReturnDate == null &&
         DateTime.Today > EndDate.Date;
+
+    public bool CanCancel => IsPending;
+    public bool CanApproveOrReject => IsPending;
+    public bool CanDeliver => IsApproved && DateTime.Today <= EndDate.Date;
+    public bool CanReturn => IsRented;
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Data.Sqlite;
 
@@ -67,6 +68,10 @@ public class DatabaseService
             TotalPrice REAL NOT NULL,
             Status TEXT NOT NULL,
             CreatedAt TEXT NOT NULL,
+            PickupLocation TEXT NOT NULL DEFAULT 'Merkez Ofis',
+            DropoffLocation TEXT NOT NULL DEFAULT 'Merkez Ofis',
+            PickupTime TEXT NOT NULL DEFAULT '10:00',
+            DropoffTime TEXT NOT NULL DEFAULT '10:00',
             DeliveryDate TEXT,
             DeliveryMileage INTEGER,
             DeliveryDamage TEXT,
@@ -83,16 +88,47 @@ public class DatabaseService
             cmd.ExecuteNonQuery();
         }
 
+        EnsureRentalsColumns(conn);
         SeedData(conn);
+    }
+
+    private static void EnsureRentalsColumns(SqliteConnection conn)
+    {
+        var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var infoCmd = conn.CreateCommand())
+        {
+            infoCmd.CommandText = "PRAGMA table_info(Rentals);";
+            using var reader = infoCmd.ExecuteReader();
+            while (reader.Read())
+                existingColumns.Add(reader.GetString(1));
+        }
+
+        var requiredColumns = new (string Name, string Definition)[]
+        {
+            ("PickupLocation", "TEXT NOT NULL DEFAULT 'Merkez Ofis'"),
+            ("DropoffLocation", "TEXT NOT NULL DEFAULT 'Merkez Ofis'"),
+            ("PickupTime", "TEXT NOT NULL DEFAULT '10:00'"),
+            ("DropoffTime", "TEXT NOT NULL DEFAULT '10:00'")
+        };
+
+        foreach (var (name, def) in requiredColumns)
+        {
+            if (existingColumns.Contains(name))
+                continue;
+
+            using var alterCmd = conn.CreateCommand();
+            alterCmd.CommandText = $"ALTER TABLE Rentals ADD COLUMN {name} {def};";
+            alterCmd.ExecuteNonQuery();
+        }
     }
 
     private void SeedData(SqliteConnection conn)
     {
         var seedUsersSql = @"
         INSERT OR IGNORE INTO Users (FullName, Email, Password, Phone, Role) VALUES
-        ('Sistem Yoneticisi', 'admin@demo.com', 'Admin123', '05001112233', 'Yonetici'),
+        ('Sistem Yöneticisi', 'admin@demo.com', 'Admin123', '05001112233', 'Yonetici'),
         ('Kiralama Personeli', 'personel@demo.com', 'Personel123', '05002223344', 'Personel'),
-        ('Demo Musteri', 'musteri@demo.com', 'Musteri123', '05003334455', 'Musteri');";
+        ('Demo Müşteri', 'musteri@demo.com', 'Musteri123', '05003334455', 'Musteri');";
 
         using (var userCmd = conn.CreateCommand())
         {
@@ -102,16 +138,37 @@ public class DatabaseService
 
         var seedVehiclesSql = @"
         INSERT OR IGNORE INTO Vehicles (Plate, Brand, Model, ModelYear, Category, FuelType, Transmission, Mileage, ImagePath, DailyPrice, IsActive, IsInMaintenance) VALUES
-        ('39ABC101', 'Toyota', 'Corolla', 2023, 'Sedan', 'Hibrit', 'Otomatik', 24500, '', 1650, 1, 0),
-        ('34DEF202', 'Renault', 'Clio', 2022, 'Hatchback', 'Benzin', 'Manuel', 41200, '', 1150, 1, 0),
-        ('22GHI303', 'Volkswagen', 'Tiguan', 2024, 'SUV', 'Dizel', 'Otomatik', 15800, '', 2400, 1, 0),
-        ('16JKL404', 'Fiat', 'Egea', 2021, 'Sedan', 'Dizel', 'Manuel', 68000, '', 1100, 1, 1),
-        ('06MNO505', 'Hyundai', 'i20', 2022, 'Hatchback', 'Benzin', 'Otomatik', 33000, '', 1250, 0, 0);";
+        ('39ABC101', 'Toyota', 'Corolla', 2023, 'Sedan', 'Hibrit', 'Otomatik', 24500, 'Assets/Vehicles/toyota-corolla.jpg', 1650, 1, 0),
+        ('34DEF202', 'Renault', 'Clio', 2022, 'Hatchback', 'Benzin', 'Manuel', 41200, 'Assets/Vehicles/renault-clio.jpg', 1150, 1, 0),
+        ('22GHI303', 'Volkswagen', 'Tiguan', 2024, 'SUV', 'Dizel', 'Otomatik', 15800, 'Assets/Vehicles/vw-tiguan.jpg', 2400, 1, 0),
+        ('16JKL404', 'Fiat', 'Egea', 2021, 'Sedan', 'Dizel', 'Manuel', 68000, 'Assets/Vehicles/fiat-egea.jpg', 1100, 1, 1),
+        ('06MNO505', 'Hyundai', 'i20', 2022, 'Hatchback', 'Benzin', 'Otomatik', 33000, 'Assets/Vehicles/hyundai-i20.jpg', 1250, 0, 0);";
 
         using (var vehicleCmd = conn.CreateCommand())
         {
             vehicleCmd.CommandText = seedVehiclesSql;
             vehicleCmd.ExecuteNonQuery();
+        }
+
+        var defaultImages = new (string Plate, string ImagePath)[]
+        {
+            ("39ABC101", "Assets/Vehicles/toyota-corolla.jpg"),
+            ("34DEF202", "Assets/Vehicles/renault-clio.jpg"),
+            ("22GHI303", "Assets/Vehicles/vw-tiguan.jpg"),
+            ("16JKL404", "Assets/Vehicles/fiat-egea.jpg"),
+            ("06MNO505", "Assets/Vehicles/hyundai-i20.jpg")
+        };
+
+        foreach (var (plate, imagePath) in defaultImages)
+        {
+            using var imgCmd = conn.CreateCommand();
+            imgCmd.CommandText = @"
+            UPDATE Vehicles
+            SET ImagePath = @ImagePath
+            WHERE Plate = @Plate AND (ImagePath IS NULL OR TRIM(ImagePath) = '');";
+            imgCmd.Parameters.AddWithValue("@ImagePath", imagePath);
+            imgCmd.Parameters.AddWithValue("@Plate", plate);
+            imgCmd.ExecuteNonQuery();
         }
     }
 }

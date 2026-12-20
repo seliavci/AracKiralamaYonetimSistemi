@@ -13,6 +13,7 @@ public partial class CustomerViewModel : ViewModelBase
 {
     private readonly User _currentUser;
     private readonly RentalService _rentalService;
+    private readonly bool _isInitialized;
 
     public CustomerViewModel(User currentUser, RentalService rentalService)
     {
@@ -44,6 +45,8 @@ public partial class CustomerViewModel : ViewModelBase
 
         StartDate = DateTimeOffset.Now.Date.AddDays(1);
         EndDate = DateTimeOffset.Now.Date.AddDays(3);
+
+        _isInitialized = true;
 
         LoadVehicles();
         LoadMyRentals();
@@ -111,14 +114,52 @@ public partial class CustomerViewModel : ViewModelBase
     private decimal _calculatedTotalPrice;
 
     [ObservableProperty]
+    private string _availabilityInfoText = string.Empty;
+
+    [ObservableProperty]
+    private bool _isAvailabilityError;
+
+    [ObservableProperty]
     private string _feedbackMessage = string.Empty;
 
     [ObservableProperty]
     private bool _isError;
 
+    public bool CanCancelSelectedRental => SelectedRental?.CanCancel == true;
+
+    partial void OnSearchTextChanged(string value)
+    {
+        if (_isInitialized) LoadVehicles();
+    }
+
+    partial void OnSelectedCategoryChanged(string value)
+    {
+        if (_isInitialized) LoadVehicles();
+    }
+
+    partial void OnSelectedFuelTypeChanged(string value)
+    {
+        if (_isInitialized) LoadVehicles();
+    }
+
+    partial void OnSelectedTransmissionChanged(string value)
+    {
+        if (_isInitialized) LoadVehicles();
+    }
+
+    partial void OnOnlyAvailableChanged(bool value)
+    {
+        if (_isInitialized) LoadVehicles();
+    }
+
     partial void OnSelectedVehicleChanged(Vehicle? value) => RecalculatePrice();
     partial void OnStartDateChanged(DateTimeOffset? value) => RecalculatePrice();
     partial void OnEndDateChanged(DateTimeOffset? value) => RecalculatePrice();
+
+    partial void OnSelectedRentalChanged(Rental? value)
+    {
+        OnPropertyChanged(nameof(CanCancelSelectedRental));
+    }
 
     partial void OnDifferentDropoffLocationChanged(bool value)
     {
@@ -138,19 +179,31 @@ public partial class CustomerViewModel : ViewModelBase
         {
             CalculatedDays = 0;
             CalculatedTotalPrice = 0;
+            AvailabilityInfoText = string.Empty;
+            IsAvailabilityError = false;
+            return;
+        }
+
+        var dateCheck = _rentalService.ValidateRentalDates(StartDate.Value.DateTime, EndDate.Value.DateTime);
+        if (!dateCheck.Success)
+        {
+            CalculatedDays = 0;
+            CalculatedTotalPrice = 0;
+            AvailabilityInfoText = dateCheck.Message;
+            IsAvailabilityError = true;
             return;
         }
 
         var days = (EndDate.Value.Date - StartDate.Value.Date).Days;
-        if (days <= 0)
-        {
-            CalculatedDays = 0;
-            CalculatedTotalPrice = 0;
-            return;
-        }
-
         CalculatedDays = days;
         CalculatedTotalPrice = days * SelectedVehicle.DailyPrice;
+
+        var avail = _rentalService.CheckVehicleAvailability(
+            SelectedVehicle.Id,
+            StartDate.Value.DateTime,
+            EndDate.Value.DateTime);
+        AvailabilityInfoText = avail.Message;
+        IsAvailabilityError = !avail.Success;
     }
 
     [RelayCommand]
@@ -220,6 +273,8 @@ public partial class CustomerViewModel : ViewModelBase
         SelectedRental = previousRentalId.HasValue
             ? MyRentals.FirstOrDefault(r => r.Id == previousRentalId.Value)
             : MyRentals.FirstOrDefault();
+
+        OnPropertyChanged(nameof(CanCancelSelectedRental));
     }
 
     [RelayCommand]
@@ -252,7 +307,11 @@ public partial class CustomerViewModel : ViewModelBase
             _currentUser.Id,
             SelectedVehicle.Id,
             StartDate.Value.DateTime,
-            EndDate.Value.DateTime);
+            EndDate.Value.DateTime,
+            PickupLocation,
+            effectiveDropoff,
+            PickupTime,
+            DropoffTime);
 
         IsError = !result.Success;
         FeedbackMessage = result.Success
@@ -281,6 +340,9 @@ public partial class CustomerViewModel : ViewModelBase
         FeedbackMessage = result.Message;
 
         if (result.Success)
+        {
             LoadMyRentals();
+            RecalculatePrice();
+        }
     }
 }

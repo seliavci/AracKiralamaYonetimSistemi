@@ -1,7 +1,7 @@
-
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AracKiralamaYonetimSistemi.ViewModels"
+             xmlns:conv="using:AracKiralamaYonetimSistemi.Converters"
              x:Class="AracKiralamaYonetimSistemi.Views.AdminView"
              x:DataType="vm:AdminViewModel">
 
@@ -64,7 +64,7 @@
                  TextWrapping="Wrap"
                  FontSize="12.5"
                  FontWeight="SemiBold"
-                 Foreground="#F3DC8A"
+                 Foreground="{Binding IsError, Converter={x:Static conv:BoolToFeedbackBrushConverter.Instance}}"
                  IsVisible="{Binding FeedbackMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
       <!-- FILO YONETIMI -->
@@ -77,12 +77,27 @@
               <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Vehicles.Count, StringFormat='{}{0} araç'}" FontSize="12" VerticalAlignment="Center"/>
             </Grid>
 
-            <ListBox ItemsSource="{Binding Vehicles}" SelectedItem="{Binding SelectedVehicle}" Height="330"
+            <ListBox ItemsSource="{Binding Vehicles}" SelectedItem="{Binding SelectedVehicle}" Height="370"
                      Background="Transparent" BorderThickness="0">
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="12">
+                    <Border Grid.Column="0"
+                            Width="64"
+                            Height="44"
+                            CornerRadius="6"
+                            Background="#141821"
+                            BorderBrush="#2A3042"
+                            BorderThickness="1"
+                            ClipToBounds="True">
+                      <Panel>
+                        <TextBlock Text="ARAÇ" FontSize="9" Foreground="#8B92A5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image Source="{Binding ImagePath, Converter={x:Static conv:PathToBitmapConverter.Instance}}"
+                               Stretch="UniformToFill"
+                               IsVisible="{Binding ImagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                       <TextBlock FontWeight="SemiBold" Foreground="#F4F1EA">
                         <TextBlock.Text>
                           <MultiBinding StringFormat="{}{0}  /  {1} {2} ({3})">
@@ -105,7 +120,7 @@
                         </TextBlock.Text>
                       </TextBlock>
                     </StackPanel>
-                    <TextBlock Grid.Column="1" Classes="price" FontSize="15" Text="{Binding DailyPrice, StringFormat='{}{0:N0} TL/gün'}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Classes="price" FontSize="15" Text="{Binding DailyPrice, StringFormat='{}{0:N0} TL/gün'}" VerticalAlignment="Center"/>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -141,7 +156,21 @@
               <TextBox Grid.Column="1" Text="{Binding DailyPriceText}" PlaceholderText="Günlük Ücret (TL)"/>
             </Grid>
 
-            <TextBox Text="{Binding ImagePath}" PlaceholderText="Fotoğraf Yolu / URL (opsiyonel)"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Grid.Column="0" Text="{Binding ImagePath}" PlaceholderText="Fotoğraf Yolu / URL (opsiyonel)"/>
+              <Button Grid.Column="1" Classes="ghost" Content="Fotoğraf Seç" Click="OnPickImageClick" Padding="12,8"/>
+            </Grid>
+
+            <Border Height="76"
+                    CornerRadius="8"
+                    Background="#141821"
+                    BorderBrush="#2A3042"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    IsVisible="{Binding ImagePath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <Image Source="{Binding ImagePath, Converter={x:Static conv:PathToBitmapConverter.Instance}}"
+                     Stretch="Uniform"/>
+            </Border>
 
             <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,2">
               <CheckBox Content="Aktif" IsChecked="{Binding IsActive}"/>
@@ -162,9 +191,10 @@
 
         <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="10">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Kullanıcılar ve Roller" FontSize="17" FontWeight="SemiBold" Foreground="#F4F1EA"/>
-              <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Users.Count, StringFormat='{}{0} kullanıcı'}" FontSize="12" VerticalAlignment="Center"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+              <TextBlock Text="Kullanıcılar ve Roller" FontSize="17" FontWeight="SemiBold" Foreground="#F4F1EA" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" ItemsSource="{Binding UserRoleFilterOptions}" SelectedItem="{Binding SelectedUserRoleFilter}" Width="120"/>
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Users.Count, StringFormat='{}{0} kullanıcı'}" FontSize="12" VerticalAlignment="Center"/>
             </Grid>
             <ListBox ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" Height="210"
                      Background="Transparent" BorderThickness="0">
@@ -172,9 +202,10 @@
                 <DataTemplate>
                   <TextBlock FontSize="12.5" Foreground="#F4F1EA" TextWrapping="Wrap">
                     <TextBlock.Text>
-                      <MultiBinding StringFormat="{}{0}  /  {1}  /  Rol: {2}">
+                      <MultiBinding StringFormat="{}{0}  /  {1}  /  {2}  /  Rol: {3}">
                         <Binding Path="FullName"/>
                         <Binding Path="Email"/>
+                        <Binding Path="Phone"/>
                         <Binding Path="Role"/>
                       </MultiBinding>
                     </TextBlock.Text>
@@ -196,7 +227,7 @@
             <TextBlock Text="Yeni Kullanıcı / Personel Ekle" FontSize="17" FontWeight="SemiBold" Foreground="#F4F1EA"/>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
               <TextBox Grid.Column="0" Text="{Binding NewUserFullName}" PlaceholderText="Ad-Soyad"/>
-              <TextBox Grid.Column="1" Text="{Binding NewUserPhone}" PlaceholderText="Telefon"/>
+              <TextBox Grid.Column="1" Text="{Binding NewUserPhone}" PlaceholderText="Telefon (05XXXXXXXXX)"/>
             </Grid>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
               <TextBox Grid.Column="0" Text="{Binding NewUserEmail}" PlaceholderText="E-posta"/>
@@ -233,18 +264,30 @@
           <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
             <StackPanel Grid.Column="0" Spacing="6">
               <TextBlock Classes="eyebrow" Text="EN ÇOK KİRALANAN ARAÇLAR"/>
-              <ListBox ItemsSource="{Binding TopVehiclesReport}" Height="125"
-                       Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10"/>
+              <Border Height="125" Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10">
+                <Panel>
+                  <TextBlock Classes="muted" Text="Henüz kayıt bulunmuyor." FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !TopVehiclesReport.Count}"/>
+                  <ListBox ItemsSource="{Binding TopVehiclesReport}" Background="Transparent" BorderThickness="0" IsVisible="{Binding TopVehiclesReport.Count}"/>
+                </Panel>
+              </Border>
             </StackPanel>
             <StackPanel Grid.Column="1" Spacing="6">
               <TextBlock Classes="eyebrow" Text="KATEGORİ BAZLI KİRALAMALAR"/>
-              <ListBox ItemsSource="{Binding TopCategoriesReport}" Height="125"
-                       Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10"/>
+              <Border Height="125" Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10">
+                <Panel>
+                  <TextBlock Classes="muted" Text="Henüz kayıt bulunmuyor." FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !TopCategoriesReport.Count}"/>
+                  <ListBox ItemsSource="{Binding TopCategoriesReport}" Background="Transparent" BorderThickness="0" IsVisible="{Binding TopCategoriesReport.Count}"/>
+                </Panel>
+              </Border>
             </StackPanel>
             <StackPanel Grid.Column="2" Spacing="6">
               <TextBlock Text="GECİKMİŞ İADELER" FontSize="11" FontWeight="Bold" Foreground="#F87171"/>
-              <ListBox ItemsSource="{Binding OverdueReport}" Height="125"
-                       Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10"/>
+              <Border Height="125" Background="#1B2030" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="10">
+                <Panel>
+                  <TextBlock Classes="muted" Text="Gecikmiş iade bulunmuyor." FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !OverdueReport.Count}"/>
+                  <ListBox ItemsSource="{Binding OverdueReport}" Background="Transparent" BorderThickness="0" IsVisible="{Binding OverdueReport.Count}"/>
+                </Panel>
+              </Border>
             </StackPanel>
           </Grid>
         </StackPanel>

@@ -27,24 +27,31 @@ public partial class MainViewModel : ViewModelBase
     private User? _currentUser;
 
     [ObservableProperty]
-    private string _roleBannerText = "Giris bekleniyor";
+    private string _roleBannerText = "Giriş bekleniyor";
 
     private void OnUserLoggedIn(User user)
     {
-        CurrentUser = user;
-        RoleBannerText = user.FullName + " / " + user.Role;
-
         if (user.Role == UserRoles.Customer)
         {
+            CurrentUser = user;
+            RoleBannerText = $"{user.FullName} / Müşteri";
             CurrentViewModel = new CustomerViewModel(user, _rentalService);
         }
         else if (user.Role == UserRoles.Staff)
         {
+            CurrentUser = user;
+            RoleBannerText = $"{user.FullName} / Personel";
             CurrentViewModel = new StaffViewModel(user, _rentalService);
+        }
+        else if (user.Role == UserRoles.Admin)
+        {
+            CurrentUser = user;
+            RoleBannerText = $"{user.FullName} / Yönetici";
+            CurrentViewModel = new AdminViewModel(user, _rentalService);
         }
         else
         {
-            CurrentViewModel = new AdminViewModel(_rentalService);
+            Logout();
         }
     }
 
@@ -52,7 +59,7 @@ public partial class MainViewModel : ViewModelBase
     private void Logout()
     {
         CurrentUser = null;
-        RoleBannerText = "Giris bekleniyor";
+        RoleBannerText = "Giriş bekleniyor";
         CurrentViewModel = new AuthViewModel(_rentalService, OnUserLoggedIn);
     }
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AracKiralamaYonetimSistemi.ViewModels"
+             xmlns:conv="using:AracKiralamaYonetimSistemi.Converters"
              x:Class="AracKiralamaYonetimSistemi.Views.AuthView"
              x:DataType="vm:AuthViewModel">
 
@@ -89,7 +90,7 @@
                    TextWrapping="Wrap"
                    FontSize="12.5"
                    FontWeight="SemiBold"
-                   Foreground="#F3DC8A"
+                   Foreground="{Binding IsErrorMessage, Converter={x:Static conv:BoolToFeedbackBrushConverter.Instance}}"
                    IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       </StackPanel>
     </Border>

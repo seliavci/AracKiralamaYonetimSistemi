@@ -1,6 +1,6 @@
 ## TEKER — Araç Kiralama Yönetim Sistemi
 
-**TEKER**, C# ve **AvaloniaUI** (.NET 10) kullanılarak geliştirilmiş, çapraz platform (macOS, Windows, Linux) destekli ve **SQLite** veritabanı ile çalışan kapsamlı bir masaüstü **Araç Kiralama Yönetim Sistemi** uygulamasıdır.
+**TEKER**, C# ve **AvaloniaUI** (.NET 8) kullanılarak geliştirilmiş, çapraz platform (macOS, Windows, Linux) destekli ve **SQLite** veritabanı ile çalışan kapsamlı bir masaüstü **Araç Kiralama Yönetim Sistemi** uygulamasıdır.
 
 Müşteri, personel ve yönetici rollerine özel arayüzleri sayesinde araç listeleme, rezervasyon/kiralama oluşturma, şube bazlı teslim alma–iade takibi, gecikme uyarıları ve filo yönetimi tek bir uygulama üzerinden yürütülür.
 
@@ -15,7 +15,6 @@ Müşteri, personel ve yönetici rollerine özel arayüzleri sayesinde araç lis
 - [Kullanıcı Rolleri ve İş Akışı](#-kullanıcı-rolleri-ve-iş-akışı)
 - [Veritabanı Yapısı](#-veritabanı-yapısı)
 - [Katkıda Bulunma](#-katkıda-bulunma)
-- [Geliştiriciler](#-geliştiriciler)
 
 ---
 
@@ -37,7 +36,7 @@ Müşteri, personel ve yönetici rollerine özel arayüzleri sayesinde araç lis
 
 | Katman | Teknoloji / Kütüphane |
 | :--- | :--- |
-| **Dil & Platform** | C# / .NET 10.0 |
+| **Dil & Platform** | C# / .NET 8.0 |
 | **Arayüz (UI)** | AvaloniaUI (Fluent Theme, Cross-Platform) |
 | **Mimari Desen** | MVVM (`CommunityToolkit.Mvvm`) |
 | **Veritabanı** | SQLite (`Microsoft.Data.Sqlite`) |
@@ -85,14 +84,14 @@ AracKiralamaYonetimSistemi/
 
 ### Gereksinimler
 
-- **.NET 10.0 SDK** ([indirmek için](https://dotnet.microsoft.com/download))
+- **.NET 8.0 SDK** ([indirmek için](https://dotnet.microsoft.com/download))
 - **Git**
 
 ### Adımlar
 
 1. **Depoyu bilgisayarınıza klonlayın:**
    ```bash
-   git clone [https://github.com/seliavci/AracKiralamaYonetimSistemi.git](https://github.com/seliavci/AracKiralamaYonetimSistemi.git)
+   git clone https://github.com/seliavci/AracKiralamaYonetimSistemi.git
    cd AracKiralamaYonetimSistemi
    ```
 

@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using AracKiralamaYonetimSistemi.Models;
 using AracKiralamaYonetimSistemi.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,22 +11,27 @@ namespace AracKiralamaYonetimSistemi.ViewModels;
 
 public partial class AdminViewModel : ViewModelBase
 {
+    private readonly User _currentUser;
     private readonly RentalService _rentalService;
+    private List<User> _allUsers = new();
 
-    public AdminViewModel(RentalService rentalService)
+    public AdminViewModel(User currentUser, RentalService rentalService)
     {
+        _currentUser = currentUser;
         _rentalService = rentalService;
 
         Categories = new ObservableCollection<string> { "Sedan", "Hatchback", "SUV" };
         FuelTypes = new ObservableCollection<string> { "Benzin", "Dizel", "Hibrit" };
         Transmissions = new ObservableCollection<string> { "Otomatik", "Manuel" };
         Roles = new ObservableCollection<string> { UserRoles.Customer, UserRoles.Staff, UserRoles.Admin };
+        UserRoleFilterOptions = new ObservableCollection<string> { "Tümü", UserRoles.Customer, UserRoles.Staff, UserRoles.Admin };
 
         SelectedCategory = "Sedan";
         SelectedFuelType = "Benzin";
         SelectedTransmission = "Otomatik";
         NewUserRole = UserRoles.Staff;
         AssignedRole = UserRoles.Staff;
+        SelectedUserRoleFilter = "Tümü";
 
         RefreshAll();
     }
@@ -33,10 +40,10 @@ public partial class AdminViewModel : ViewModelBase
     public ObservableCollection<string> FuelTypes { get; }
     public ObservableCollection<string> Transmissions { get; }
     public ObservableCollection<string> Roles { get; }
+    public ObservableCollection<string> UserRoleFilterOptions { get; }
 
     public ObservableCollection<Vehicle> Vehicles { get; } = new();
     public ObservableCollection<User> Users { get; } = new();
-    public ObservableCollection<Rental> Rentals { get; } = new();
     public ObservableCollection<string> TopVehiclesReport { get; } = new();
     public ObservableCollection<string> TopCategoriesReport { get; } = new();
     public ObservableCollection<string> OverdueReport { get; } = new();
@@ -54,6 +61,7 @@ public partial class AdminViewModel : ViewModelBase
 
     [ObservableProperty] private Vehicle? _selectedVehicle;
     [ObservableProperty] private User? _selectedUser;
+    [ObservableProperty] private string _selectedUserRoleFilter = "Tümü";
 
     [ObservableProperty] private string _plate = string.Empty;
     [ObservableProperty] private string _brand = string.Empty;
@@ -76,6 +84,7 @@ public partial class AdminViewModel : ViewModelBase
     [ObservableProperty] private string _assignedRole = UserRoles.Staff;
 
     [ObservableProperty] private string _feedbackMessage = string.Empty;
+    [ObservableProperty] private bool _isError;
 
     partial void OnSelectedVehicleChanged(Vehicle? value)
     {
@@ -101,6 +110,27 @@ public partial class AdminViewModel : ViewModelBase
             AssignedRole = value.Role;
     }
 
+    partial void OnSelectedUserRoleFilterChanged(string value)
+    {
+        ApplyUserFilter();
+    }
+
+    private void ApplyUserFilter()
+    {
+        var selectedId = SelectedUser?.Id;
+        IEnumerable<User> filtered = _allUsers;
+
+        if (!string.IsNullOrWhiteSpace(SelectedUserRoleFilter) && SelectedUserRoleFilter != "Tümü")
+            filtered = filtered.Where(u => u.Role == SelectedUserRoleFilter);
+
+        Users.Clear();
+        foreach (var u in filtered)
+            Users.Add(u);
+
+        if (selectedId.HasValue)
+            SelectedUser = Users.FirstOrDefault(u => u.Id == selectedId.Value);
+    }
+
     [RelayCommand]
     public void RefreshAll()
     {
@@ -116,13 +146,8 @@ public partial class AdminViewModel : ViewModelBase
         foreach (var v in _rentalService.GetVehicles())
             Vehicles.Add(v);
 
-        Users.Clear();
-        foreach (var u in _rentalService.GetAllUsers())
-            Users.Add(u);
-
-        Rentals.Clear();
-        foreach (var r in _rentalService.GetAllRentalsForStaff())
-            Rentals.Add(r);
+        _allUsers = _rentalService.GetAllUsers();
+        ApplyUserFilter();
 
         var reports = _rentalService.GetReportsData();
         DailyRentalCount = reports.DailyCount;
@@ -165,7 +190,7 @@ public partial class AdminViewModel : ViewModelBase
     {
         if (!TryParseVehicleFields(out var year, out var mileage, out var price, out var err))
         {
-            FeedbackMessage = err;
+            SetFeedback(true, err);
             return;
         }
 
@@ -173,7 +198,7 @@ public partial class AdminViewModel : ViewModelBase
             Plate, Brand, Model, year, SelectedCategory, SelectedFuelType, SelectedTransmission,
             mileage, price, IsActive, IsInMaintenance, ImagePath);
 
-        FeedbackMessage = result.Message;
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
         {
             ClearForm();
@@ -186,13 +211,13 @@ public partial class AdminViewModel : ViewModelBase
     {
         if (SelectedVehicle == null)
         {
-            FeedbackMessage = "Lutfen guncellenecek bir arac seciniz.";
+            SetFeedback(true, "Lütfen güncellenecek bir araç seçiniz.");
             return;
         }
 
         if (!TryParseVehicleFields(out var year, out var mileage, out var price, out var err))
         {
-            FeedbackMessage = err;
+            SetFeedback(true, err);
             return;
         }
 
@@ -200,7 +225,7 @@ public partial class AdminViewModel : ViewModelBase
             SelectedVehicle.Id, Plate, Brand, Model, year, SelectedCategory, SelectedFuelType, SelectedTransmission,
             mileage, price, IsActive, IsInMaintenance, ImagePath);
 
-        FeedbackMessage = result.Message;
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
             RefreshAll();
     }
@@ -210,12 +235,12 @@ public partial class AdminViewModel : ViewModelBase
     {
         if (SelectedVehicle == null)
         {
-            FeedbackMessage = "Lutfen silinecek bir arac seciniz.";
+            SetFeedback(true, "Lütfen silinecek bir araç seçiniz.");
             return;
         }
 
         var result = _rentalService.DeleteVehicle(SelectedVehicle.Id);
-        FeedbackMessage = result.Message;
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
         {
             ClearForm();
@@ -229,7 +254,7 @@ public partial class AdminViewModel : ViewModelBase
         var result = _rentalService.CreateUserWithRole(
             NewUserFullName, NewUserEmail, NewUserPassword, NewUserPhone, NewUserRole);
 
-        FeedbackMessage = result.Message;
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
         {
             NewUserFullName = string.Empty;
@@ -245,12 +270,12 @@ public partial class AdminViewModel : ViewModelBase
     {
         if (SelectedUser == null)
         {
-            FeedbackMessage = "Lutfen rol atanacak kullaniciyi seciniz.";
+            SetFeedback(true, "Lütfen rol atanacak kullanıcıyı seçiniz.");
             return;
         }
 
         var result = _rentalService.UpdateUserRole(SelectedUser.Id, AssignedRole);
-        FeedbackMessage = result.Message;
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
             RefreshAll();
     }
@@ -260,17 +285,23 @@ public partial class AdminViewModel : ViewModelBase
     {
         if (SelectedUser == null)
         {
-            FeedbackMessage = "Lutfen silinecek kullaniciyi seciniz.";
+            SetFeedback(true, "Lütfen silinecek kullanıcıyı seçiniz.");
             return;
         }
 
-        var result = _rentalService.DeleteUser(SelectedUser.Id);
-        FeedbackMessage = result.Message;
+        var result = _rentalService.DeleteUser(SelectedUser.Id, _currentUser.Id);
+        SetFeedback(!result.Success, result.Message);
         if (result.Success)
         {
             SelectedUser = null;
             RefreshAll();
         }
+    }
+
+    private void SetFeedback(bool isError, string message)
+    {
+        IsError = isError;
+        FeedbackMessage = message;
     }
 
     private bool TryParseVehicleFields(out int year, out int mileage, out decimal price, out string error)
@@ -282,20 +313,20 @@ public partial class AdminViewModel : ViewModelBase
 
         if (!int.TryParse(ModelYearText.Trim(), out year))
         {
-            error = "Model yili gecerli bir sayi olmalidir.";
+            error = "Model yılı geçerli bir sayı olmalıdır.";
             return false;
         }
 
         if (!int.TryParse(MileageText.Trim(), out mileage))
         {
-            error = "Kilometre gecerli bir sayi olmalidir.";
+            error = "Kilometre geçerli bir sayı olmalıdır.";
             return false;
         }
 
         var normalizedPrice = DailyPriceText.Trim().Replace(',', '.');
         if (!decimal.TryParse(normalizedPrice, NumberStyles.Any, CultureInfo.InvariantCulture, out price))
         {
-            error = "Gunluk ucret gecerli bir tutar olmalidir.";
+            error = "Günlük ücret geçerli bir tutar olmalıdır.";
             return false;
         }
 

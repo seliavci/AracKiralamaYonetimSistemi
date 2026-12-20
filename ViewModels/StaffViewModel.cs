@@ -11,6 +11,12 @@ namespace AracKiralamaYonetimSistemi.ViewModels;
 
 public partial class StaffViewModel : ViewModelBase
 {
+    public const string FilterAll = "Tümü";
+    public const string FilterDeliveredToday = "Bugün Teslim Edilenler";
+    public const string FilterReturnedToday = "Bugün İade Alınanlar";
+    public const string FilterPendingDelivery = "Teslim Bekleyenler";
+    public const string FilterOverdue = "İadesi Gecikenler";
+
     private readonly User _currentUser;
     private readonly RentalService _rentalService;
     private List<Rental> _allRentals = new();
@@ -22,14 +28,19 @@ public partial class StaffViewModel : ViewModelBase
 
         StatusFilterOptions = new ObservableCollection<string>
         {
-            "Tümü",
+            FilterAll,
+            FilterDeliveredToday,
+            FilterReturnedToday,
+            FilterPendingDelivery,
+            FilterOverdue,
             RentalStatuses.Pending,
             RentalStatuses.Approved,
             RentalStatuses.Rented,
             RentalStatuses.Returned,
-            "Gecikmiş"
+            RentalStatuses.Rejected,
+            RentalStatuses.Cancelled
         };
-        SelectedStatusFilter = "Tümü";
+        SelectedStatusFilter = FilterAll;
 
         LoadRentals();
     }
@@ -37,7 +48,7 @@ public partial class StaffViewModel : ViewModelBase
     public ObservableCollection<string> StatusFilterOptions { get; }
     public ObservableCollection<Rental> Rentals { get; } = new();
 
-    [ObservableProperty] private string _selectedStatusFilter = "Tümü";
+    [ObservableProperty] private string _selectedStatusFilter = FilterAll;
     [ObservableProperty] private Rental? _selectedRental;
     [ObservableProperty] private string _mileageInput = string.Empty;
     [ObservableProperty] private string _damageInput = string.Empty;
@@ -50,6 +61,10 @@ public partial class StaffViewModel : ViewModelBase
     [ObservableProperty] private int _pendingDeliveryCount;
     [ObservableProperty] private int _overdueCount;
 
+    public bool CanApproveOrReject => SelectedRental?.CanApproveOrReject == true;
+    public bool CanDeliverSelected => SelectedRental?.CanDeliver == true;
+    public bool CanReturnSelected => SelectedRental?.CanReturn == true;
+
     partial void OnSelectedStatusFilterChanged(string value)
     {
         ApplyFilter();
@@ -57,6 +72,10 @@ public partial class StaffViewModel : ViewModelBase
 
     partial void OnSelectedRentalChanged(Rental? value)
     {
+        OnPropertyChanged(nameof(CanApproveOrReject));
+        OnPropertyChanged(nameof(CanDeliverSelected));
+        OnPropertyChanged(nameof(CanReturnSelected));
+
         if (value == null)
         {
             MileageInput = string.Empty;
@@ -64,18 +83,30 @@ public partial class StaffViewModel : ViewModelBase
             return;
         }
 
-        if (value.Status == RentalStatuses.Approved && value.DeliveryMileage.HasValue)
-            MileageInput = value.DeliveryMileage.Value.ToString();
-        else if (value.Status == RentalStatuses.Rented && value.ReturnMileage.HasValue)
+        if (value.IsApproved)
+        {
+            if (value.DeliveryMileage.HasValue)
+                MileageInput = value.DeliveryMileage.Value.ToString();
+            else
+                MileageInput = _rentalService.GetVehicleMileage(value.VehicleId)?.ToString() ?? string.Empty;
+        }
+        else if (value.IsRented && value.ReturnMileage.HasValue)
             MileageInput = value.ReturnMileage.Value.ToString();
-        else if (value.Status == RentalStatuses.Rented && value.DeliveryMileage.HasValue)
+        else if (value.IsRented && value.DeliveryMileage.HasValue)
             MileageInput = value.DeliveryMileage.Value.ToString();
         else
             MileageInput = string.Empty;
 
-        DamageInput = value.Status == RentalStatuses.Rented
+        DamageInput = value.IsRented
             ? (value.ReturnDamage ?? string.Empty)
             : (value.DeliveryDamage ?? string.Empty);
+    }
+
+    [RelayCommand]
+    private void ApplyQuickFilter(string filterName)
+    {
+        if (!string.IsNullOrWhiteSpace(filterName))
+            SelectedStatusFilter = filterName;
     }
 
     [RelayCommand]
@@ -87,7 +118,7 @@ public partial class StaffViewModel : ViewModelBase
         var today = DateTime.Today;
         DeliveredTodayCount = _allRentals.Count(r => r.DeliveryDate.HasValue && r.DeliveryDate.Value.Date == today);
         ReturnedTodayCount = _allRentals.Count(r => r.ReturnDate.HasValue && r.ReturnDate.Value.Date == today);
-        PendingDeliveryCount = _allRentals.Count(r => r.Status == RentalStatuses.Approved);
+        PendingDeliveryCount = _allRentals.Count(r => r.IsApproved);
         OverdueCount = _allRentals.Count(r => r.IsOverdue);
 
         ApplyFilter(selectedId);
@@ -95,14 +126,19 @@ public partial class StaffViewModel : ViewModelBase
 
     private void ApplyFilter(int? preferredSelectedId = null)
     {
+        var today = DateTime.Today;
         IEnumerable<Rental> filtered = _allRentals;
 
-        if (!string.IsNullOrWhiteSpace(SelectedStatusFilter) && SelectedStatusFilter != "Tümü")
+        if (!string.IsNullOrWhiteSpace(SelectedStatusFilter) && SelectedStatusFilter != FilterAll)
         {
-            if (SelectedStatusFilter == "Gecikmiş")
-                filtered = filtered.Where(r => r.IsOverdue);
-            else
-                filtered = filtered.Where(r => r.Status == SelectedStatusFilter);
+            filtered = SelectedStatusFilter switch
+            {
+                FilterDeliveredToday => filtered.Where(r => r.DeliveryDate.HasValue && r.DeliveryDate.Value.Date == today),
+                FilterReturnedToday => filtered.Where(r => r.ReturnDate.HasValue && r.ReturnDate.Value.Date == today),
+                FilterPendingDelivery => filtered.Where(r => r.IsApproved),
+                FilterOverdue => filtered.Where(r => r.IsOverdue),
+                _ => filtered.Where(r => r.NormalizedStatus == RentalStatuses.Normalize(SelectedStatusFilter))
+            };
         }
 
         Rentals.Clear();
@@ -117,6 +153,10 @@ public partial class StaffViewModel : ViewModelBase
         {
             SelectedRental = null;
         }
+
+        OnPropertyChanged(nameof(CanApproveOrReject));
+        OnPropertyChanged(nameof(CanDeliverSelected));
+        OnPropertyChanged(nameof(CanReturnSelected));
     }
 
     [RelayCommand]
@@ -124,7 +164,7 @@ public partial class StaffViewModel : ViewModelBase
     {
         if (SelectedRental == null)
         {
-            SetFeedback(true, "Lutfen bir kiralama kaydi seciniz.");
+            SetFeedback(true, "Lütfen bir kiralama kaydı seçiniz.");
             return;
         }
 
@@ -138,7 +178,7 @@ public partial class StaffViewModel : ViewModelBase
     {
         if (SelectedRental == null)
         {
-            SetFeedback(true, "Lutfen bir kiralama kaydi seciniz.");
+            SetFeedback(true, "Lütfen bir kiralama kaydı seçiniz.");
             return;
         }
 
@@ -152,13 +192,13 @@ public partial class StaffViewModel : ViewModelBase
     {
         if (SelectedRental == null)
         {
-            SetFeedback(true, "Lutfen teslim edilecek kaydi seciniz.");
+            SetFeedback(true, "Lütfen teslim edilecek kaydı seçiniz.");
             return;
         }
 
         if (!int.TryParse(MileageInput.Trim(), out var mileage) || mileage < 0)
         {
-            SetFeedback(true, "Gecerli bir teslim kilometresi giriniz.");
+            SetFeedback(true, "Geçerli bir teslim kilometresi giriniz.");
             return;
         }
 
@@ -172,13 +212,13 @@ public partial class StaffViewModel : ViewModelBase
     {
         if (SelectedRental == null)
         {
-            SetFeedback(true, "Lutfen iade alinacak kaydi seciniz.");
+            SetFeedback(true, "Lütfen iade alınacak kaydı seçiniz.");
             return;
         }
 
         if (!int.TryParse(MileageInput.Trim(), out var mileage) || mileage < 0)
         {
-            SetFeedback(true, "Gecerli bir iade kilometresi giriniz.");
+            SetFeedback(true, "Geçerli bir iade kilometresi giriniz.");
             return;
         }
 

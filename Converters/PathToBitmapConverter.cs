@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
@@ -11,14 +12,31 @@ namespace AracKiralamaYonetimSistemi.Converters;
 public class PathToBitmapConverter : IValueConverter
 {
     public static readonly PathToBitmapConverter Instance = new();
-    private static readonly HttpClient HttpClient = new();
+    private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly ConcurrentDictionary<string, Bitmap?> Cache = new();
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var path = value as string;
+        var path = (value as string)?.Trim();
         if (string.IsNullOrWhiteSpace(path))
             return null;
 
+        try
+        {
+            var cacheKey = path;
+            if (File.Exists(path))
+                cacheKey = $"{path}|{File.GetLastWriteTimeUtc(path).Ticks}";
+
+            return Cache.GetOrAdd(cacheKey, _ => LoadBitmap(path));
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static Bitmap? LoadBitmap(string path)
+    {
         try
         {
             // 1. http / https URL ise
@@ -40,11 +58,11 @@ public class PathToBitmapConverter : IValueConverter
                     return new Bitmap(AssetLoader.Open(uri));
             }
 
-            // 3. Dogrudan yerel dosya yolu ise (/Users/.../arac.jpg)
+            // 3. Dogrudan yerel dosya yolu ise
             if (File.Exists(path))
                 return new Bitmap(path);
 
-            // 4. Uygulama calisma klasorune gore goreceli yol ise (Assets/Vehicles/corolla.jpg)
+            // 4. Uygulama calisma klasorune gore goreceli yol ise
             var fullPath = Path.Combine(AppContext.BaseDirectory, path);
             if (File.Exists(fullPath))
                 return new Bitmap(fullPath);

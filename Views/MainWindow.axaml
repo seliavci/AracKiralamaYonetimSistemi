@@ -7,7 +7,7 @@
         Title="Teker — Araç Kiralama Yönetim Sistemi"
         Width="1220"
         Height="800"
-        Background="#F4F6F8">
+        Background="#0B0D12">
 
   <Window.DataTemplates>
     <DataTemplate DataType="{x:Type vm:AuthViewModel}">

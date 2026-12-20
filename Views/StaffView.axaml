@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:AracKiralamaYonetimSistemi.ViewModels"
+             xmlns:conv="using:AracKiralamaYonetimSistemi.Converters"
              x:Class="AracKiralamaYonetimSistemi.Views.StaffView"
              x:DataType="vm:StaffViewModel">
 
@@ -19,36 +20,87 @@
         </Grid>
       </Border>
 
-      <!-- GUNLUK ISLEM OZETI -->
+      <!-- GUNLUK ISLEM OZETI (TIKLANABILIR FILTRE KARTLARI) -->
       <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
-        <Border Grid.Column="0" Classes="card" Padding="18">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="eyebrow" Text="BUGÜN TESLİM EDİLEN"/>
-            <TextBlock Classes="price" Text="{Binding DeliveredTodayCount}"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="1" Classes="card" Padding="18">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="eyebrow" Text="BUGÜN İADE ALINAN"/>
-            <TextBlock Classes="price" Text="{Binding ReturnedTodayCount}"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="2" Classes="card" Padding="18">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="eyebrow" Text="TESLİM BEKLEYEN"/>
-            <TextBlock Classes="price" Text="{Binding PendingDeliveryCount}"/>
-          </StackPanel>
-        </Border>
-        <Border Grid.Column="3" Classes="card" Padding="18">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="eyebrow" Text="İADESİ GECİKEN"/>
-            <TextBlock Classes="price" Text="{Binding OverdueCount}"/>
-          </StackPanel>
-        </Border>
+        <Button Grid.Column="0"
+                Command="{Binding ApplyQuickFilterCommand}"
+                CommandParameter="Bugün Teslim Edilenler"
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Cursor="Hand"
+                ToolTip.Tip="Bugün teslim edilen araçları listele">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="eyebrow" Text="BUGÜN TESLİM EDİLEN"/>
+              <TextBlock Classes="price" Text="{Binding DeliveredTodayCount}"/>
+              <TextBlock Classes="muted" Text="Listeyi görmek için tıklayın" FontSize="11"/>
+            </StackPanel>
+          </Border>
+        </Button>
+
+        <Button Grid.Column="1"
+                Command="{Binding ApplyQuickFilterCommand}"
+                CommandParameter="Bugün İade Alınanlar"
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Cursor="Hand"
+                ToolTip.Tip="Bugün iade alınan araçları listele">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="eyebrow" Text="BUGÜN İADE ALINAN"/>
+              <TextBlock Classes="price" Text="{Binding ReturnedTodayCount}"/>
+              <TextBlock Classes="muted" Text="Listeyi görmek için tıklayın" FontSize="11"/>
+            </StackPanel>
+          </Border>
+        </Button>
+
+        <Button Grid.Column="2"
+                Command="{Binding ApplyQuickFilterCommand}"
+                CommandParameter="Teslim Bekleyenler"
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Cursor="Hand"
+                ToolTip.Tip="Teslimi beklenen araçları listele">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="eyebrow" Text="TESLİM BEKLEYEN"/>
+              <TextBlock Classes="price" Text="{Binding PendingDeliveryCount}"/>
+              <TextBlock Classes="muted" Text="Listeyi görmek için tıklayın" FontSize="11"/>
+            </StackPanel>
+          </Border>
+        </Button>
+
+        <Button Grid.Column="3"
+                Command="{Binding ApplyQuickFilterCommand}"
+                CommandParameter="İadesi Gecikenler"
+                Background="Transparent"
+                BorderThickness="0"
+                Padding="0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                Cursor="Hand"
+                ToolTip.Tip="İadesi geciken araçları listele">
+          <Border Classes="card" Padding="18">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="eyebrow" Text="İADESİ GECİKEN"/>
+              <TextBlock Classes="price" Text="{Binding OverdueCount}"/>
+              <TextBlock Classes="muted" Text="Listeyi görmek için tıklayın" FontSize="11"/>
+            </StackPanel>
+          </Border>
+        </Button>
       </Grid>
 
       <Border Background="#1B2030"
-              BorderBrush="#D4AF37"
+              BorderBrush="{Binding IsError, Converter={x:Static conv:BoolToFeedbackBrushConverter.Instance}}"
               BorderThickness="1"
               CornerRadius="8"
               Padding="12,8"
@@ -57,7 +109,7 @@
                    TextWrapping="Wrap"
                    FontSize="12.5"
                    FontWeight="SemiBold"
-                   Foreground="#F3DC8A"/>
+                   Foreground="{Binding IsError, Converter={x:Static conv:BoolToFeedbackBrushConverter.Instance}}"/>
       </Border>
 
       <Grid ColumnDefinitions="2.1*,1.25*" ColumnSpacing="20">
@@ -70,7 +122,7 @@
               <ComboBox Grid.Column="1"
                         ItemsSource="{Binding StatusFilterOptions}"
                         SelectedItem="{Binding SelectedStatusFilter}"
-                        Width="145"/>
+                        Width="195"/>
               <TextBlock Grid.Column="2"
                          Classes="muted"
                          Text="{Binding Rentals.Count, StringFormat='{}{0} kayıt'}"
@@ -96,10 +148,9 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                       <TextBlock FontWeight="SemiBold" Foreground="#F4F1EA" TextWrapping="Wrap">
                         <TextBlock.Text>
-                          <MultiBinding StringFormat="#{}#{0}  /  {1}  /  {2}">
+                          <MultiBinding StringFormat="#{0}  /  {1}">
                             <Binding Path="Id"/>
                             <Binding Path="VehicleSummary"/>
-                            <Binding Path="CustomerName"/>
                           </MultiBinding>
                         </TextBlock.Text>
                       </TextBlock>
@@ -107,6 +158,8 @@
                         <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="#D4AF37"/>
                       </Border>
                     </Grid>
+
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding CustomerContactSummary}" TextWrapping="Wrap"/>
 
                     <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap">
                       <TextBlock.Text>
@@ -118,6 +171,8 @@
                         </MultiBinding>
                       </TextBlock.Text>
                     </TextBlock>
+
+                    <TextBlock Classes="muted" FontSize="11.5" Text="{Binding RouteSummary}" TextWrapping="Wrap"/>
 
                     <TextBlock Classes="muted" FontSize="11.5" TextWrapping="Wrap">
                       <TextBlock.Text>
@@ -162,7 +217,8 @@
                     <TextBlock Text="{Binding SelectedRental.VehicleSummary}" FontWeight="Bold" Foreground="#F4F1EA" TextWrapping="Wrap"/>
                     <TextBlock Grid.Column="1" Text="{Binding SelectedRental.Status}" FontSize="12" FontWeight="SemiBold" Foreground="#D4AF37"/>
                   </Grid>
-                  <TextBlock Classes="muted" Text="{Binding SelectedRental.CustomerName, StringFormat='Müşteri: {0}'}" FontSize="12"/>
+                  <TextBlock Classes="muted" Text="{Binding SelectedRental.CustomerContactSummary, StringFormat='Müşteri: {0}'}" FontSize="12" TextWrapping="Wrap"/>
+                  <TextBlock Classes="muted" Text="{Binding SelectedRental.RouteSummary, StringFormat='Şube / Saat: {0}'}" FontSize="12" TextWrapping="Wrap"/>
                   <TextBlock Classes="muted" FontSize="12">
                     <TextBlock.Text>
                       <MultiBinding StringFormat="Tarih: {0:dd.MM.yyyy} – {1:dd.MM.yyyy} ({2} gün)">
@@ -182,8 +238,8 @@
               </Border>
 
               <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                <Button Grid.Column="0" Classes="primary" Content="Onayla" Command="{Binding ApproveSelectedCommand}" HorizontalAlignment="Stretch"/>
-                <Button Grid.Column="1" Classes="ghost" Content="Reddet" Command="{Binding RejectSelectedCommand}" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="0" Classes="primary" Content="Onayla" Command="{Binding ApproveSelectedCommand}" IsEnabled="{Binding CanApproveOrReject}" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="1" Classes="ghost" Content="Reddet" Command="{Binding RejectSelectedCommand}" IsEnabled="{Binding CanApproveOrReject}" HorizontalAlignment="Stretch"/>
               </Grid>
 
               <Border Height="1" Background="#2A3042" Margin="0,4"/>
@@ -195,8 +251,8 @@
               <TextBox Text="{Binding DamageInput}" PlaceholderText="Teslim veya iade hasar/durum notu..." Height="64" AcceptsReturn="True"/>
 
               <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
-                <Button Grid.Column="0" Classes="primary" Content="Teslim Et" Command="{Binding DeliverSelectedCommand}" HorizontalAlignment="Stretch"/>
-                <Button Grid.Column="1" Classes="ghost" Content="İade Al" Command="{Binding ReturnSelectedCommand}" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="0" Classes="primary" Content="Teslim Et" Command="{Binding DeliverSelectedCommand}" IsEnabled="{Binding CanDeliverSelected}" HorizontalAlignment="Stretch"/>
+                <Button Grid.Column="1" Classes="ghost" Content="İade Al" Command="{Binding ReturnSelectedCommand}" IsEnabled="{Binding CanReturnSelected}" HorizontalAlignment="Stretch"/>
               </Grid>
             </StackPanel>
           </Panel>

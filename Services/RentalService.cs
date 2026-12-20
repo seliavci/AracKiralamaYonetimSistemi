@@ -27,47 +27,39 @@ public class RentalService
         _db = db;
     }
 
-    private static string NormalizeStatus(string? status)
-    {
-        if (string.IsNullOrWhiteSpace(status))
-            return string.Empty;
-
-        return status.Trim()
-            .Replace('ı', 'i').Replace('İ', 'I')
-            .Replace('ğ', 'g').Replace('Ğ', 'G')
-            .Replace('ü', 'u').Replace('Ü', 'U')
-            .Replace('ş', 's').Replace('Ş', 'S')
-            .Replace('ö', 'o').Replace('Ö', 'O')
-            .Replace('ç', 'c').Replace('Ç', 'C')
-            .ToLowerInvariant();
-    }
+    private static string NormalizeStatus(string? status) => RentalStatuses.Normalize(status);
 
     public ServiceResult ValidateRegistration(string fullName, string email, string password, string phone)
     {
         if (string.IsNullOrWhiteSpace(fullName))
-            return new ServiceResult(false, "Ad-soyad alani bos birakilamaz.");
+            return new ServiceResult(false, "Ad-soyad alanı boş bırakılamaz.");
 
         if (string.IsNullOrWhiteSpace(email))
-            return new ServiceResult(false, "E-posta alani bos birakilamaz.");
+            return new ServiceResult(false, "E-posta alanı boş bırakılamaz.");
 
         if (!Regex.IsMatch(email.Trim(), @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
-            return new ServiceResult(false, "Gecerli bir e-posta adresi giriniz.");
+            return new ServiceResult(false, "Geçerli bir e-posta adresi giriniz.");
 
         if (string.IsNullOrWhiteSpace(password))
-            return new ServiceResult(false, "Parola alani bos birakilamaz.");
+            return new ServiceResult(false, "Parola alanı boş bırakılamaz.");
 
         if (password.Length < 8 ||
             !password.Any(char.IsUpper) ||
             !password.Any(char.IsLower) ||
             !password.Any(char.IsDigit))
         {
-            return new ServiceResult(false, "Parola en az 8 karakter olmali ve bir buyuk harf, bir kucuk harf ile bir sayi icermelidir.");
+            return new ServiceResult(false, "Parola en az 8 karakter olmalı ve bir büyük harf, bir küçük harf ile bir sayı içermelidir.");
         }
 
         if (string.IsNullOrWhiteSpace(phone))
-            return new ServiceResult(false, "Telefon alani bos birakilamaz.");
+            return new ServiceResult(false, "Telefon alanı boş bırakılamaz.");
 
-        return new ServiceResult(true, "Dogrulama basarili.");
+        var trimmedPhone = phone.Trim();
+        var digitsOnly = new string(trimmedPhone.Where(char.IsDigit).ToArray());
+        if (!Regex.IsMatch(trimmedPhone, @"^[\d\s+\-()]+$") || digitsOnly.Length < 10 || digitsOnly.Length > 13)
+            return new ServiceResult(false, "Geçerli bir telefon numarası giriniz (ör. 05XXXXXXXXX).");
+
+        return new ServiceResult(true, "Doğrulama başarılı.");
     }
 
     public (bool Success, string Message, User? User) RegisterCustomer(string fullName, string email, string password, string phone)
@@ -84,7 +76,7 @@ public class RentalService
             existsCmd.Parameters.AddWithValue("@Email", email.Trim());
             var count = Convert.ToInt32(existsCmd.ExecuteScalar());
             if (count > 0)
-                return (false, "Bu e-posta adresi ile zaten kayitli bir kullanici var.", null);
+                return (false, "Bu e-posta adresi ile zaten kayıtlı bir kullanıcı var.", null);
         }
 
         using var insertCmd = conn.CreateCommand();
@@ -109,13 +101,13 @@ public class RentalService
             Role = UserRoles.Customer
         };
 
-        return (true, "Kayit basariyla tamamlandi.", user);
+        return (true, "Kayıt başarıyla tamamlandı.", user);
     }
 
     public (bool Success, string Message, User? User) Login(string email, string password)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-            return (false, "E-posta ve sifre alanlari bos birakilamaz.", null);
+            return (false, "E-posta ve şifre alanları boş bırakılamaz.", null);
 
         using var conn = _db.CreateConnection();
         using var cmd = conn.CreateCommand();
@@ -129,7 +121,7 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return (false, "E-posta veya sifre hatali.", null);
+            return (false, "E-posta veya şifre hatalı.", null);
 
         var user = new User
         {
@@ -141,27 +133,27 @@ public class RentalService
             Role = reader.GetString(5)
         };
 
-        return (true, "Giris basarili.", user);
+        return (true, "Giriş başarılı.", user);
     }
 
     public ServiceResult ValidateVehicleInput(string plate, string brand, string model, int modelYear, string category, int mileage, decimal dailyPrice)
     {
         if (string.IsNullOrWhiteSpace(plate))
-            return new ServiceResult(false, "Plaka alani bos birakilamaz.");
+            return new ServiceResult(false, "Plaka alanı boş bırakılamaz.");
 
         if (string.IsNullOrWhiteSpace(brand) || string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(category))
-            return new ServiceResult(false, "Marka, model ve kategori alanlari bos birakilamaz.");
+            return new ServiceResult(false, "Marka, model ve kategori alanları boş bırakılamaz.");
 
         if (modelYear < 1950 || modelYear > DateTime.Today.Year + 1)
-            return new ServiceResult(false, "Gecerli bir model yili giriniz.");
+            return new ServiceResult(false, "Geçerli bir model yılı giriniz.");
 
         if (mileage < 0)
             return new ServiceResult(false, "Kilometre negatif olamaz.");
 
         if (dailyPrice <= 0)
-            return new ServiceResult(false, "Gunluk ucret pozitif olmalidir.");
+            return new ServiceResult(false, "Günlük ücret pozitif olmalıdır.");
 
-        return new ServiceResult(true, "Arac bilgileri gecerli.");
+        return new ServiceResult(true, "Araç bilgileri geçerli.");
     }
 
     public bool IsPlateDuplicate(string plate, int? excludeVehicleId = null)
@@ -183,34 +175,68 @@ public class RentalService
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
+    public int? GetVehicleMileage(int vehicleId)
+    {
+        using var conn = _db.CreateConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Mileage FROM Vehicles WHERE Id = @Id;";
+        cmd.Parameters.AddWithValue("@Id", vehicleId);
+        var result = cmd.ExecuteScalar();
+        return result == null || result == DBNull.Value ? null : Convert.ToInt32(result);
+    }
+
     public ServiceResult ValidateRentalDates(DateTime startDate, DateTime endDate)
     {
         var start = startDate.Date;
         var end = endDate.Date;
 
         if (start < DateTime.Today)
-            return new ServiceResult(false, "Baslangic tarihi gecmiste olamaz.");
+            return new ServiceResult(false, "Başlangıç tarihi geçmişte olamaz.");
 
         if (end <= start)
-            return new ServiceResult(false, "Bitis tarihi baslangic tarihine esit veya once olamaz.");
+            return new ServiceResult(false, "Bitiş tarihi başlangıç tarihine eşit veya önce olamaz.");
 
-        return new ServiceResult(true, "Tarih araligi uygun.");
+        return new ServiceResult(true, "Tarih aralığı uygun.");
+    }
+
+    private bool HasActiveUnreturnedRental(SqliteConnection conn, int vehicleId, int? ignoreRentalId = null)
+    {
+        using var cmd = conn.CreateCommand();
+        var sql = "SELECT Status, ReturnDate FROM Rentals WHERE VehicleId = @VehicleId";
+        if (ignoreRentalId.HasValue)
+            sql += " AND Id != @IgnoreId";
+        sql += ";";
+
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("@VehicleId", vehicleId);
+        if (ignoreRentalId.HasValue)
+            cmd.Parameters.AddWithValue("@IgnoreId", ignoreRentalId.Value);
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var norm = NormalizeStatus(reader.GetString(0));
+            var returnDateIsNull = reader.IsDBNull(1);
+            if (norm == "kiralandi" && returnDateIsNull)
+                return true;
+        }
+
+        return false;
     }
 
     public bool HasDateConflict(int vehicleId, DateTime startDate, DateTime endDate, int? ignoreRentalId = null)
     {
-        var s = startDate.Date.ToString("yyyy-MM-dd");
-        var e = endDate.Date.ToString("yyyy-MM-dd");
+        var s = startDate.Date;
+        var e = endDate.Date;
+        var today = DateTime.Today;
 
         using var conn = _db.CreateConnection();
         using var cmd = conn.CreateCommand();
 
         var sql = @"
-        SELECT Status
+        SELECT Status, StartDate, EndDate, ReturnDate
         FROM Rentals
-        WHERE VehicleId = @VehicleId
-          AND @StartDate < EndDate
-          AND @EndDate > StartDate";
+        WHERE VehicleId = @VehicleId";
 
         if (ignoreRentalId.HasValue)
             sql += " AND Id != @IgnoreId";
@@ -219,8 +245,6 @@ public class RentalService
 
         cmd.CommandText = sql;
         cmd.Parameters.AddWithValue("@VehicleId", vehicleId);
-        cmd.Parameters.AddWithValue("@StartDate", s);
-        cmd.Parameters.AddWithValue("@EndDate", e);
         if (ignoreRentalId.HasValue)
             cmd.Parameters.AddWithValue("@IgnoreId", ignoreRentalId.Value);
 
@@ -228,7 +252,19 @@ public class RentalService
         while (reader.Read())
         {
             var norm = NormalizeStatus(reader.GetString(0));
-            if (norm is "beklemede" or "onaylandi" or "kiralandi")
+            if (norm is not ("onaylandi" or "kiralandi"))
+                continue;
+
+            var existingStart = DateTime.Parse(reader.GetString(1)).Date;
+            var existingEnd = DateTime.Parse(reader.GetString(2)).Date;
+            var returnDateIsNull = reader.IsDBNull(3);
+
+            // Standart tarih araligi cakismasi (bitis gunu haric)
+            if (s < existingEnd && e > existingStart)
+                return true;
+
+            // Iadesi gecikmis aktif kiralama henuz donmedigi icin bugunu kapsayan taleplerle cakisir
+            if (norm == "kiralandi" && returnDateIsNull && existingEnd < today && s <= today)
                 return true;
         }
 
@@ -244,21 +280,29 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return new ServiceResult(false, "Arac bulunamadi.");
+            return new ServiceResult(false, "Araç bulunamadı.");
 
         var isActive = reader.GetInt32(0) == 1;
         var isInMaintenance = reader.GetInt32(1) == 1;
 
         if (!isActive || isInMaintenance)
-            return new ServiceResult(false, "Bu arac secilen tarih araliginda musait degildir.");
+            return new ServiceResult(false, "Bu araç seçilen tarih aralığında müsait değildir.");
 
         if (HasDateConflict(vehicleId, startDate, endDate, ignoreRentalId))
-            return new ServiceResult(false, "Bu arac secilen tarih araliginda musait degildir.");
+            return new ServiceResult(false, "Bu araç seçilen tarih aralığında müsait değildir.");
 
-        return new ServiceResult(true, "Arac musait.");
+        return new ServiceResult(true, "Araç seçilen tarih aralığında müsait.");
     }
 
-    public ServiceResult CreateRentalRequest(int customerId, int vehicleId, DateTime startDate, DateTime endDate)
+    public ServiceResult CreateRentalRequest(
+        int customerId,
+        int vehicleId,
+        DateTime startDate,
+        DateTime endDate,
+        string pickupLocation = "Merkez Ofis",
+        string dropoffLocation = "Merkez Ofis",
+        string pickupTime = "10:00",
+        string dropoffTime = "10:00")
     {
         var dateCheck = ValidateRentalDates(startDate, endDate);
         if (!dateCheck.Success)
@@ -277,20 +321,20 @@ public class RentalService
             priceCmd.Parameters.AddWithValue("@Id", vehicleId);
             var obj = priceCmd.ExecuteScalar();
             if (obj == null)
-                return new ServiceResult(false, "Arac bulunamadi.");
+                return new ServiceResult(false, "Araç bulunamadı.");
             dailyPrice = Convert.ToDecimal(obj);
         }
 
         var days = (endDate.Date - startDate.Date).Days;
         if (days <= 0)
-            return new ServiceResult(false, "Kiralama suresi en az 1 gun olmalidir.");
+            return new ServiceResult(false, "Kiralama süresi en az 1 gün olmalıdır.");
 
         var totalPrice = days * dailyPrice;
 
         using var insertCmd = conn.CreateCommand();
         insertCmd.CommandText = @"
-        INSERT INTO Rentals (CustomerId, VehicleId, StartDate, EndDate, RentalDays, DailyPriceSnapshot, TotalPrice, Status, CreatedAt)
-        VALUES (@CustomerId, @VehicleId, @StartDate, @EndDate, @RentalDays, @DailyPrice, @TotalPrice, @Status, @CreatedAt);";
+        INSERT INTO Rentals (CustomerId, VehicleId, StartDate, EndDate, RentalDays, DailyPriceSnapshot, TotalPrice, Status, CreatedAt, PickupLocation, DropoffLocation, PickupTime, DropoffTime)
+        VALUES (@CustomerId, @VehicleId, @StartDate, @EndDate, @RentalDays, @DailyPrice, @TotalPrice, @Status, @CreatedAt, @PickupLocation, @DropoffLocation, @PickupTime, @DropoffTime);";
         insertCmd.Parameters.AddWithValue("@CustomerId", customerId);
         insertCmd.Parameters.AddWithValue("@VehicleId", vehicleId);
         insertCmd.Parameters.AddWithValue("@StartDate", startDate.Date.ToString("yyyy-MM-dd"));
@@ -300,9 +344,13 @@ public class RentalService
         insertCmd.Parameters.AddWithValue("@TotalPrice", totalPrice);
         insertCmd.Parameters.AddWithValue("@Status", RentalStatuses.Pending);
         insertCmd.Parameters.AddWithValue("@CreatedAt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        insertCmd.Parameters.AddWithValue("@PickupLocation", string.IsNullOrWhiteSpace(pickupLocation) ? "Merkez Ofis" : pickupLocation.Trim());
+        insertCmd.Parameters.AddWithValue("@DropoffLocation", string.IsNullOrWhiteSpace(dropoffLocation) ? "Merkez Ofis" : dropoffLocation.Trim());
+        insertCmd.Parameters.AddWithValue("@PickupTime", string.IsNullOrWhiteSpace(pickupTime) ? "10:00" : pickupTime.Trim());
+        insertCmd.Parameters.AddWithValue("@DropoffTime", string.IsNullOrWhiteSpace(dropoffTime) ? "10:00" : dropoffTime.Trim());
         insertCmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Kiralama talebi olusturuldu. Sure: " + days + " gun, Toplam Ucret: " + totalPrice.ToString("N2") + " TL");
+        return new ServiceResult(true, $"Kiralama talebi oluşturuldu. Süre: {days} gün, Toplam Ücret: {totalPrice:N2} TL");
     }
 
     public ServiceResult CancelPendingRental(int rentalId, int customerId)
@@ -314,17 +362,17 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return new ServiceResult(false, "Talep bulunamadi.");
+            return new ServiceResult(false, "Talep bulunamadı.");
 
         var ownerId = reader.GetInt32(0);
         var status = reader.GetString(1);
         reader.Close();
 
         if (ownerId != customerId)
-            return new ServiceResult(false, "Yalnizca kendi talebinizi iptal edebilirsiniz.");
+            return new ServiceResult(false, "Yalnızca kendi talebinizi iptal edebilirsiniz.");
 
         if (NormalizeStatus(status) != "beklemede")
-            return new ServiceResult(false, "Yalnizca 'Beklemede' olan talepler iptal edilebilir.");
+            return new ServiceResult(false, "Yalnızca 'Beklemede' olan talepler iptal edilebilir.");
 
         using var updateCmd = conn.CreateCommand();
         updateCmd.CommandText = "UPDATE Rentals SET Status = @Status WHERE Id = @Id;";
@@ -344,7 +392,7 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return new ServiceResult(false, "Talep bulunamadi.");
+            return new ServiceResult(false, "Talep bulunamadı.");
 
         var vehicleId = reader.GetInt32(0);
         var startDate = DateTime.Parse(reader.GetString(1));
@@ -353,7 +401,7 @@ public class RentalService
         reader.Close();
 
         if (NormalizeStatus(status) != "beklemede")
-            return new ServiceResult(false, "Yalnizca 'Beklemede' olan talepler onaylanabilir.");
+            return new ServiceResult(false, "Yalnızca 'Beklemede' olan talepler onaylanabilir.");
 
         var availCheck = CheckVehicleAvailability(vehicleId, startDate, endDate, ignoreRentalId: rentalId);
         if (!availCheck.Success)
@@ -365,7 +413,7 @@ public class RentalService
         updateCmd.Parameters.AddWithValue("@Id", rentalId);
         updateCmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Talep onaylandi.");
+        return new ServiceResult(true, "Talep onaylandı.");
     }
 
     public ServiceResult RejectRental(int rentalId)
@@ -377,10 +425,10 @@ public class RentalService
         var status = cmd.ExecuteScalar()?.ToString();
 
         if (status == null)
-            return new ServiceResult(false, "Talep bulunamadi.");
+            return new ServiceResult(false, "Talep bulunamadı.");
 
         if (NormalizeStatus(status) != "beklemede")
-            return new ServiceResult(false, "Yalnizca 'Beklemede' olan talepler reddedilebilir.");
+            return new ServiceResult(false, "Yalnızca 'Beklemede' olan talepler reddedilebilir.");
 
         using var updateCmd = conn.CreateCommand();
         updateCmd.CommandText = "UPDATE Rentals SET Status = @Status WHERE Id = @Id;";
@@ -403,7 +451,7 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return new ServiceResult(false, "Kiralama kaydi bulunamadi.");
+            return new ServiceResult(false, "Kiralama kaydı bulunamadı.");
 
         var vehicleId = reader.GetInt32(0);
         var status = reader.GetString(1);
@@ -412,13 +460,35 @@ public class RentalService
         reader.Close();
 
         if (alreadyDelivered || NormalizeStatus(status) == "kiralandi")
-            return new ServiceResult(false, "Bu arac zaten teslim edilmis; yeniden teslim edilemez.");
+            return new ServiceResult(false, "Bu araç zaten teslim edilmiş; yeniden teslim edilemez.");
 
         if (NormalizeStatus(status) != "onaylandi")
-            return new ServiceResult(false, "Yalnizca 'Onaylandi' durumundaki kiralamalar teslim edilebilir.");
+            return new ServiceResult(false, "Yalnızca 'Onaylandı' durumundaki kiralamalar teslim edilebilir.");
 
         if (DateTime.Today > endDate.Date)
-            return new ServiceResult(false, "Planlanan bitis tarihi gecmis bir arac teslim edilemez.");
+            return new ServiceResult(false, "Planlanan bitiş tarihi geçmiş bir kiralama teslim edilemez.");
+
+        using (var vehicleCmd = conn.CreateCommand())
+        {
+            vehicleCmd.CommandText = "SELECT IsActive, IsInMaintenance, Mileage FROM Vehicles WHERE Id = @Id;";
+            vehicleCmd.Parameters.AddWithValue("@Id", vehicleId);
+            using var vr = vehicleCmd.ExecuteReader();
+            if (!vr.Read())
+                return new ServiceResult(false, "Araç bulunamadı.");
+
+            var isActive = vr.GetInt32(0) == 1;
+            var isInMaintenance = vr.GetInt32(1) == 1;
+            var currentMileage = vr.GetInt32(2);
+
+            if (!isActive || isInMaintenance)
+                return new ServiceResult(false, "Pasif veya bakımdaki bir araç teslim edilemez.");
+
+            if (deliveryMileage < currentMileage)
+                return new ServiceResult(false, $"Teslim kilometresi aracın mevcut kilometresinden ({currentMileage:N0} km) düşük olamaz.");
+        }
+
+        if (HasActiveUnreturnedRental(conn, vehicleId, ignoreRentalId: rentalId))
+            return new ServiceResult(false, "Bu araç henüz iade edilmemiş aktif veya gecikmiş bir kiralamada olduğu için yeniden teslim edilemez.");
 
         using var tx = conn.BeginTransaction();
         try
@@ -447,12 +517,12 @@ public class RentalService
             updateVehicle.ExecuteNonQuery();
 
             tx.Commit();
-            return new ServiceResult(true, "Arac musteriyeye teslim edildi.");
+            return new ServiceResult(true, "Araç müşteriye teslim edildi.");
         }
         catch (Exception ex)
         {
             tx.Rollback();
-            return new ServiceResult(false, "Teslim sirasinda hata olustu: " + ex.Message);
+            return new ServiceResult(false, "Teslim sırasında hata oluştu: " + ex.Message);
         }
     }
 
@@ -465,7 +535,7 @@ public class RentalService
 
         using var reader = cmd.ExecuteReader();
         if (!reader.Read())
-            return new ServiceResult(false, "Kiralama kaydi bulunamadi.");
+            return new ServiceResult(false, "Kiralama kaydı bulunamadı.");
 
         var vehicleId = reader.GetInt32(0);
         var status = reader.GetString(1);
@@ -473,10 +543,10 @@ public class RentalService
         reader.Close();
 
         if (NormalizeStatus(status) != "kiralandi")
-            return new ServiceResult(false, "Yalnizca 'Kiralandi' durumundaki araclar iade alinabilir.");
+            return new ServiceResult(false, "Yalnızca 'Kiralandı' durumundaki araçlar iade alınabilir.");
 
         if (returnMileage < deliveryMileage)
-            return new ServiceResult(false, "Iade kilometresi (" + returnMileage + ") teslim kilometresinden (" + deliveryMileage + ") dusuk olamaz.");
+            return new ServiceResult(false, $"İade kilometresi ({returnMileage:N0}) teslim kilometresinden ({deliveryMileage:N0}) düşük olamaz.");
 
         using var tx = conn.BeginTransaction();
         try
@@ -505,12 +575,12 @@ public class RentalService
             updateVehicle.ExecuteNonQuery();
 
             tx.Commit();
-            return new ServiceResult(true, "Arac iade alindi ve kiralama tamamlandi.");
+            return new ServiceResult(true, "Araç iade alındı ve kiralama tamamlandı.");
         }
         catch (Exception ex)
         {
             tx.Rollback();
-            return new ServiceResult(false, "Iade sirasinda hata olustu: " + ex.Message);
+            return new ServiceResult(false, "İade sırasında hata oluştu: " + ex.Message);
         }
     }
 
@@ -604,7 +674,9 @@ public class RentalService
                r.DeliveryDate, r.DeliveryMileage, r.DeliveryDamage,
                r.ReturnDate, r.ReturnMileage, r.ReturnDamage,
                u.FullName,
-               v.Plate || ' - ' || v.Brand || ' ' || v.Model
+               v.Plate || ' - ' || v.Brand || ' ' || v.Model,
+               r.PickupLocation, r.DropoffLocation, r.PickupTime, r.DropoffTime,
+               u.Phone, u.Email
         FROM Rentals r
         JOIN Users u ON r.CustomerId = u.Id
         JOIN Vehicles v ON r.VehicleId = v.Id
@@ -632,7 +704,9 @@ public class RentalService
                r.DeliveryDate, r.DeliveryMileage, r.DeliveryDamage,
                r.ReturnDate, r.ReturnMileage, r.ReturnDamage,
                u.FullName,
-               v.Plate || ' - ' || v.Brand || ' ' || v.Model
+               v.Plate || ' - ' || v.Brand || ' ' || v.Model,
+               r.PickupLocation, r.DropoffLocation, r.PickupTime, r.DropoffTime,
+               u.Phone, u.Email
         FROM Rentals r
         JOIN Users u ON r.CustomerId = u.Id
         JOIN Vehicles v ON r.VehicleId = v.Id
@@ -666,7 +740,7 @@ public class RentalService
             return check;
 
         if (IsPlateDuplicate(plate))
-            return new ServiceResult(false, "Bu plaka ile kayitli baska bir arac zaten var.");
+            return new ServiceResult(false, "Bu plaka ile kayıtlı başka bir araç zaten var.");
 
         using var conn = _db.CreateConnection();
         using var cmd = conn.CreateCommand();
@@ -687,7 +761,7 @@ public class RentalService
         cmd.Parameters.AddWithValue("@IsInMaintenance", isInMaintenance ? 1 : 0);
         cmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Yeni arac filoya eklendi.");
+        return new ServiceResult(true, "Yeni araç filoya eklendi.");
     }
 
     public ServiceResult UpdateVehicle(
@@ -710,9 +784,13 @@ public class RentalService
             return check;
 
         if (IsPlateDuplicate(plate, excludeVehicleId: vehicleId))
-            return new ServiceResult(false, "Bu plaka baska bir aracta kullanimda.");
+            return new ServiceResult(false, "Bu plaka başka bir araçta kullanımda.");
 
         using var conn = _db.CreateConnection();
+
+        if ((!isActive || isInMaintenance) && HasActiveUnreturnedRental(conn, vehicleId))
+            return new ServiceResult(false, "Şu anda kirada olan bir araç pasife veya bakıma alınamaz.");
+
         using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
         UPDATE Vehicles
@@ -744,7 +822,7 @@ public class RentalService
         cmd.Parameters.AddWithValue("@Id", vehicleId);
         cmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Arac bilgileri guncellendi.");
+        return new ServiceResult(true, "Araç bilgileri güncellendi.");
     }
 
     public ServiceResult DeleteVehicle(int vehicleId)
@@ -756,7 +834,7 @@ public class RentalService
             checkRentals.CommandText = "SELECT COUNT(*) FROM Rentals WHERE VehicleId = @VehicleId;";
             checkRentals.Parameters.AddWithValue("@VehicleId", vehicleId);
             if (Convert.ToInt32(checkRentals.ExecuteScalar()) > 0)
-                return new ServiceResult(false, "Kiralama gecmisi bulunan arac silinemez; pasife alabilirsiniz.");
+                return new ServiceResult(false, "Kiralama geçmişi bulunan araç silinemez; pasife alabilirsiniz.");
         }
 
         using var delCmd = conn.CreateCommand();
@@ -764,7 +842,7 @@ public class RentalService
         delCmd.Parameters.AddWithValue("@Id", vehicleId);
         delCmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Arac sistemden silindi.");
+        return new ServiceResult(true, "Araç sistemden silindi.");
     }
 
     public List<User> GetAllUsers()
@@ -798,7 +876,7 @@ public class RentalService
             return check;
 
         if (role != UserRoles.Customer && role != UserRoles.Staff && role != UserRoles.Admin)
-            return new ServiceResult(false, "Gecersiz kullanici rolu.");
+            return new ServiceResult(false, "Geçersiz kullanıcı rolü.");
 
         using var conn = _db.CreateConnection();
 
@@ -807,7 +885,7 @@ public class RentalService
             existsCmd.CommandText = "SELECT COUNT(*) FROM Users WHERE LOWER(Email) = LOWER(@Email);";
             existsCmd.Parameters.AddWithValue("@Email", email.Trim());
             if (Convert.ToInt32(existsCmd.ExecuteScalar()) > 0)
-                return new ServiceResult(false, "Bu e-posta adresi zaten kayitli.");
+                return new ServiceResult(false, "Bu e-posta adresi zaten kayıtlı.");
         }
 
         using var cmd = conn.CreateCommand();
@@ -821,13 +899,13 @@ public class RentalService
         cmd.Parameters.AddWithValue("@Role", role);
         cmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Kullanici (" + role + ") basariyla eklendi.");
+        return new ServiceResult(true, $"Kullanıcı ({role}) başarıyla eklendi.");
     }
 
     public ServiceResult UpdateUserRole(int userId, string newRole)
     {
         if (newRole != UserRoles.Customer && newRole != UserRoles.Staff && newRole != UserRoles.Admin)
-            return new ServiceResult(false, "Gecersiz rol secimi.");
+            return new ServiceResult(false, "Geçersiz rol seçimi.");
 
         using var conn = _db.CreateConnection();
 
@@ -844,7 +922,7 @@ public class RentalService
                 adminCountCmd.CommandText = "SELECT COUNT(*) FROM Users WHERE Role = @AdminRole;";
                 adminCountCmd.Parameters.AddWithValue("@AdminRole", UserRoles.Admin);
                 if (Convert.ToInt32(adminCountCmd.ExecuteScalar()) <= 1)
-                    return new ServiceResult(false, "Sistemde en az bir yonetici kalmalidir.");
+                    return new ServiceResult(false, "Sistemde en az bir yönetici kalmalıdır.");
             }
         }
 
@@ -854,19 +932,40 @@ public class RentalService
         cmd.Parameters.AddWithValue("@Id", userId);
         cmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Kullanici rolu '" + newRole + "' olarak guncellendi.");
+        return new ServiceResult(true, $"Kullanıcı rolü '{newRole}' olarak güncellendi.");
     }
 
-    public ServiceResult DeleteUser(int userId)
+    public ServiceResult DeleteUser(int userId, int? actingUserId = null)
     {
+        if (actingUserId.HasValue && actingUserId.Value == userId)
+            return new ServiceResult(false, "Oturum açtığınız kendi hesabınızı silemezsiniz.");
+
         using var conn = _db.CreateConnection();
+
+        using (var roleCmd = conn.CreateCommand())
+        {
+            roleCmd.CommandText = "SELECT Role FROM Users WHERE Id = @Id;";
+            roleCmd.Parameters.AddWithValue("@Id", userId);
+            var targetRole = roleCmd.ExecuteScalar()?.ToString();
+            if (targetRole == null)
+                return new ServiceResult(false, "Kullanıcı bulunamadı.");
+
+            if (targetRole == UserRoles.Admin)
+            {
+                using var adminCountCmd = conn.CreateCommand();
+                adminCountCmd.CommandText = "SELECT COUNT(*) FROM Users WHERE Role = @AdminRole;";
+                adminCountCmd.Parameters.AddWithValue("@AdminRole", UserRoles.Admin);
+                if (Convert.ToInt32(adminCountCmd.ExecuteScalar()) <= 1)
+                    return new ServiceResult(false, "Sistemdeki son yönetici hesabı silinemez.");
+            }
+        }
 
         using (var rentalCheck = conn.CreateCommand())
         {
             rentalCheck.CommandText = "SELECT COUNT(*) FROM Rentals WHERE CustomerId = @UserId;";
             rentalCheck.Parameters.AddWithValue("@UserId", userId);
             if (Convert.ToInt32(rentalCheck.ExecuteScalar()) > 0)
-                return new ServiceResult(false, "Kiralama kaydi bulunan kullanici silinemez.");
+                return new ServiceResult(false, "Kiralama kaydı bulunan kullanıcı silinemez.");
         }
 
         using var cmd = conn.CreateCommand();
@@ -874,7 +973,7 @@ public class RentalService
         cmd.Parameters.AddWithValue("@Id", userId);
         cmd.ExecuteNonQuery();
 
-        return new ServiceResult(true, "Kullanici kaydi silindi.");
+        return new ServiceResult(true, "Kullanıcı kaydı silindi.");
     }
 
     public AdminDashboardStats GetAdminStats()
@@ -936,10 +1035,6 @@ public class RentalService
         var weekStart = today.AddDays(-7);
         var monthStart = today.AddDays(-30);
 
-        int daily = allRentals.Count(r => r.CreatedAt.Date == today);
-        int weekly = allRentals.Count(r => r.CreatedAt.Date >= weekStart);
-        int monthly = allRentals.Count(r => r.CreatedAt.Date >= monthStart);
-
         var validRentals = allRentals
             .Where(r =>
             {
@@ -948,22 +1043,26 @@ public class RentalService
             })
             .ToList();
 
+        int daily = validRentals.Count(r => r.CreatedAt.Date == today);
+        int weekly = validRentals.Count(r => r.CreatedAt.Date >= weekStart);
+        int monthly = validRentals.Count(r => r.CreatedAt.Date >= monthStart);
+
         var topVehicles = validRentals
             .GroupBy(r => r.VehicleSummary)
             .OrderByDescending(g => g.Count())
             .Take(5)
-            .Select(g => g.Key + " (" + g.Count() + " kiralama)")
+            .Select(g => $"{g.Key} ({g.Count()} kiralama)")
             .ToList();
 
         var topCategories = validRentals
             .GroupBy(r => vehiclesById.TryGetValue(r.VehicleId, out var cat) && !string.IsNullOrWhiteSpace(cat) ? cat : "Diğer")
             .OrderByDescending(g => g.Count())
-            .Select(g => g.Key + " (" + g.Count() + " kiralama)")
+            .Select(g => $"{g.Key} ({g.Count()} kiralama)")
             .ToList();
 
         var overdueList = allRentals
             .Where(r => r.IsOverdue)
-            .Select(r => "#" + r.Id + " - " + r.VehicleSummary + " - Musteri: " + r.CustomerName + " (Iade: " + r.EndDate.ToString("dd.MM.yyyy") + ")")
+            .Select(r => $"#{r.Id} - {r.VehicleSummary} - Müşteri: {r.CustomerName} (İade: {r.EndDate:dd.MM.yyyy})")
             .ToList();
 
         return (daily, weekly, monthly, topVehicles, topCategories, overdueList);
@@ -990,7 +1089,13 @@ public class RentalService
             ReturnMileage = reader.IsDBNull(14) ? null : reader.GetInt32(14),
             ReturnDamage = reader.IsDBNull(15) ? null : reader.GetString(15),
             CustomerName = reader.GetString(16),
-            VehicleSummary = reader.GetString(17)
+            VehicleSummary = reader.GetString(17),
+            PickupLocation = reader.IsDBNull(18) ? "Merkez Ofis" : reader.GetString(18),
+            DropoffLocation = reader.IsDBNull(19) ? "Merkez Ofis" : reader.GetString(19),
+            PickupTime = reader.IsDBNull(20) ? "10:00" : reader.GetString(20),
+            DropoffTime = reader.IsDBNull(21) ? "10:00" : reader.GetString(21),
+            CustomerPhone = reader.IsDBNull(22) ? string.Empty : reader.GetString(22),
+            CustomerEmail = reader.IsDBNull(23) ? string.Empty : reader.GetString(23)
         };
     }
 }
