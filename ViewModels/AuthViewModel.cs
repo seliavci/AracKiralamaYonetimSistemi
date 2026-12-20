@@ -86,46 +86,64 @@ public partial class AuthViewModel : ViewModelBase
     [RelayCommand]
     private void Login()
     {
-        var email = (LoginEmail ?? string.Empty).Trim();
-        var password = LoginPassword ?? string.Empty;
+        try
+        {
+            var email = (LoginEmail ?? string.Empty).Trim();
+            var password = LoginPassword ?? string.Empty;
 
-        var result = _rentalService.Login(email, password);
-        if (!result.Success || result.User == null)
+            var result = _rentalService.Login(email, password);
+            if (!result.Success || result.User == null)
+            {
+                IsErrorMessage = true;
+                StatusMessage = result.Message;
+                return;
+            }
+
+            LoginEmail = email;
+            IsErrorMessage = false;
+            StatusMessage = result.Message;
+            _onLoginSuccess(result.User);
+        }
+        catch (Exception ex)
         {
             IsErrorMessage = true;
-            StatusMessage = result.Message;
-            return;
+            StatusMessage = $"Giriş sırasında hata oluştu: {ex.Message}";
+            Console.WriteLine(ex);
         }
-
-        LoginEmail = email;
-        IsErrorMessage = false;
-        StatusMessage = result.Message;
-        _onLoginSuccess(result.User);
     }
 
     [RelayCommand]
     private void Register()
     {
-        var result = _rentalService.RegisterCustomer(
-            RegisterFullName,
-            RegisterEmail,
-            RegisterPassword,
-            RegisterPhone);
+        try
+        {
+            var result = _rentalService.RegisterCustomer(
+                RegisterFullName,
+                RegisterEmail,
+                RegisterPassword,
+                RegisterPhone);
 
-        if (!result.Success || result.User == null)
+            if (!result.Success || result.User == null)
+            {
+                IsErrorMessage = true;
+                StatusMessage = result.Message;
+                return;
+            }
+
+            RegisterFullName = string.Empty;
+            RegisterEmail = string.Empty;
+            RegisterPassword = string.Empty;
+            RegisterPhone = string.Empty;
+
+            IsErrorMessage = false;
+            StatusMessage = result.Message;
+            _onLoginSuccess(result.User);
+        }
+        catch (Exception ex)
         {
             IsErrorMessage = true;
-            StatusMessage = result.Message;
-            return;
+            StatusMessage = $"Kayıt sırasında hata oluştu: {ex.Message}";
+            Console.WriteLine(ex);
         }
-
-        RegisterFullName = string.Empty;
-        RegisterEmail = string.Empty;
-        RegisterPassword = string.Empty;
-        RegisterPhone = string.Empty;
-
-        IsErrorMessage = false;
-        StatusMessage = result.Message;
-        _onLoginSuccess(result.User);
     }
 }
